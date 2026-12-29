@@ -23,8 +23,9 @@ usuário da requisição e tem guardas de papel prontas para as áreas de organi
 - **Cadastro só cria participante.** O papel é fixo no código (`'participant'`); qualquer campo `role`
   enviado é ignorado. Organizadores existem só pela seed.
 - **Login com mensagem genérica** ("E-mail ou senha inválidos") para e-mail inexistente ou senha errada.
-- **Destino depois do login:** o campo `next` se for caminho local seguro (começa com `/` e não com `//`);
-  senão, organizador → `/organizador/eventos` e participante → `/`.
+- **Destino depois do login:** o campo `next` se for caminho local seguro (começa com `/` e não com `//`
+  nem `/\`, que o navegador trata como outro domínio, e não tem caracteres de controle); senão,
+  organizador → `/organizador/eventos` e participante → `/`.
 - **Camadas:** `routes.ts` (HTTP) → `service.ts` (regras) → `repository.ts` (SQL); `views.ts` (HTML puro).
 
 ## 3. Modelo de dados
@@ -76,6 +77,7 @@ organizador" e "Sair"; e o elemento `data-current-user-role` expõe o papel.
 | Situação | Texto |
 |---|---|
 | nome vazio | Informe seu nome |
+| nome com mais de 100 caracteres | O nome deve ter no máximo 100 caracteres |
 | e-mail inválido | Informe um e-mail válido |
 | senha curta | A senha deve ter pelo menos 6 caracteres |
 | e-mail repetido | Este e-mail já está cadastrado |
@@ -101,10 +103,13 @@ expirado → `currentUser = null` e o cookie é apagado. Nunca lança por cookie
 - `test/features/f1/*.test.ts`, com supertest sobre `createTestContext({ seed: true })`.
 - Cada teste que cobre um item do contrato começa com o ID do item (ex.: `it('F1-C04 login inválido ...')`).
 - Helper novo `test/helpers/auth.ts` (usado pelas próximas features): `loginAs(agent, email, senha?)` e
-  `signUpParticipant(agent, dados?)`, ambos com `request.agent(app)` para manter o cookie.
+  `signUpParticipant(agent, dados?)`, ambos com `request.agent(app)` para manter o cookie; também
+  `sessionCookieOf(resposta)` e `clearsSessionCookie(resposta)` para conferir o cookie de sessão.
 
 ## 9. Arquivos que a F1 pode tocar
 
 `src/features/accounts/**`, `migrations/0002_f1_sessions.sql`, `test/features/f1/**`,
 `test/helpers/auth.ts`, `docs/features/F1-contas-e-acesso/**` (exceto relatórios de outros) e a entrada
-F1 de `docs/estado.json`. Mudança fora disso precisa de justificativa no PR.
+F1 de `docs/estado.json`. Também `test/skeleton/web.test.ts`, só para visitar `/meus-ingressos` e
+`/organizador/eventos` com a conta do papel certo (com as guardas, visitante passa a receber 303 ali).
+Mudança fora disso precisa de justificativa no PR.
