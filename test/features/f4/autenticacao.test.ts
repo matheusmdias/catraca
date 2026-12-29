@@ -135,6 +135,23 @@ describe('F4 API de parceiros: contrato (autenticação por X-Api-Key)', () => {
     }
   });
 
+  it('F4-C02 endereço com escape % inválido (id que o roteador não decodifica): sem a chave, 401; com ela, 404 {"error":"not_found"}, nunca 400 ou 500', async () => {
+    const undecodable = [
+      (key?: string | null) => getTicket(ctx.app, '%E0%A4%A', { key }),
+      (key?: string | null) => buy(ctx.app, '%ZZ', purchaseBody(), { key }),
+    ];
+
+    for (const call of undecodable) {
+      expectUnauthorized(await call(null));
+      const withKey = await call();
+      expect({ status: withKey.status, body: withKey.text, type: withKey.headers['content-type'] }).toEqual({
+        status: 404,
+        body: API_ERRORS.notFound,
+        type: JSON_UTF8,
+      });
+    }
+  });
+
   it('F4-C02 com a chave certa as três rotas respondem; o nome do cabeçalho não diferencia maiúsculas de minúsculas', async () => {
     expect((await request(ctx.app).get('/api/partner/events').set('x-api-key', TEST_PARTNER_API_KEY)).status).toBe(200);
     expect((await request(ctx.app).get(`/api/partner/tickets/${ticketId}`).set('X-API-KEY', TEST_PARTNER_API_KEY)).status).toBe(200);
