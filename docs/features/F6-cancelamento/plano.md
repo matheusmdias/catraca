@@ -4,8 +4,9 @@
    o contrato. Branch `feat/f6-cancelamento` a partir da `main` com a W4 inteira integrada (F4, F5, F7).
    `docs/estado.json`: F6 → `em_implementacao`.
 2. **Testes do contrato (vermelho).** `test/features/f6/*.test.ts` com um teste por item automatizável
-   (F6-C02 a F6-C11): transição atômica, resposta tardia inócua, saída da vitrine e da API, travas de
-   edição/publicação, "Evento cancelado" no check-in, painel antes/depois, posse e a corrida com o worker.
+   (F6-C02 a F6-C12): transição atômica, resposta tardia inócua, saída da vitrine e da API, travas de
+   edição/publicação, "Evento cancelado" no check-in, painel antes/depois, posse e as corridas com o worker
+   e com as compras.
    Ver falhar. Commit: `test(F6): testes do contrato de cancelamento`.
 3. **Serviço.** `service.ts` com `cancelEvent` exatamente como a spec §2 (uma transação, evento antes dos
    ingressos) e `NotCancellableError`.

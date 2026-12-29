@@ -37,6 +37,10 @@ cancelado"; o painel zera a receita e conta os estornados. É a feature onde as 
   `refunded`; `declined` fica). Sem deadlock porque todos travam evento → ingresso.
 - **Corrida com o check-in:** a F5 trava o evento com `FOR SHARE`; o `UPDATE` do cancelamento espera, e
   vice-versa. Depois do cancelamento, a regra 2 de R10 responde "Evento cancelado".
+- **Corrida com compras:** a compra da F3 ocupa a vaga com `UPDATE` na linha do evento. Se travou antes, o
+  `UPDATE events` do cancelamento espera ela terminar, e o `UPDATE tickets` seguinte (novo snapshot por
+  comando, em READ COMMITTED) já vê o ingresso dela e o cancela; se chega depois, não casa `status =
+  'published'` e vira `event_not_available` (404 na vitrine e na API). Nenhuma venda escapa do cancelamento.
 - **Irreversível:** não existe rota para "descancelar"; edição e publicação da F2 só aceitam `draft`/
   `published` (edição) e `draft` (publicação), então já recusam cancelado; cancelar de novo não casa o
   `status = 'published'`.
@@ -63,7 +67,8 @@ Sem migração: usa `events.status`, `events.cancelled_at`, `events.occupied_sea
   `<form method="post" action="/organizador/eventos/{id}/cancelar" data-cancel-form onsubmit="return confirm('Cancelar este evento? Esta ação é irreversível.')">`
   com o botão "Cancelar evento".
 - `draft`: "Publique o evento para poder cancelá-lo." (sem formulário).
-- `cancelled`: `<p data-event-cancelled>Evento cancelado em {DD/MM/AAAA HH:MM}.</p>` (sem formulário).
+- `cancelled`: `<p data-event-cancelled>Evento cancelado em {DD/MM/AAAA HH:MM}.</p>` (sem formulário). O
+  contexto da seção só traz o status, então a seção lê `cancelled_at` com `getEventById` (F2).
 
 ## 5. Textos exatos
 
@@ -79,9 +84,10 @@ Sem migração: usa `events.status`, `events.cancelled_at`, `events.occupied_sea
 ## 6. Interface provida (`src/features/cancellation/index.ts`)
 
 ```ts
+export const CANCELLATION_MESSAGES; // textos da §5
 export class NotCancellableError extends Error {}
 export function cancelEvent(deps: AppDeps, input: { eventId: string; organizerId: string }):
-  Promise<{ refunded: number; cancelled: number }>;
+  Promise<{ refunded: number; cancelled: number }>; // CancellationResult
 export function createCancellationSection(deps: AppDeps): ManagementSection; // já encaixada em src/app.ts
 export function cancellationRouter(deps: AppDeps): Router;                 // já montado em src/app.ts
 ```
@@ -89,10 +95,16 @@ export function cancellationRouter(deps: AppDeps): Router;                 // j�
 ## 7. Testes
 
 - `test/features/f6/*.test.ts`, nomes iniciados pelo ID do item do contrato.
-- Cenários com as features reais integradas (vitrine, API, check-in, painel): passos 12 a 14 com fator de
-  atraso 0 e o worker controlado por `runOnce()`; resposta tardia entregue **depois** do cancelamento.
-- F6-C11: corrida entre cancelamento e entregas do gateway (várias rodadas com `Promise.all`): ao fim não
+- Cenários com as features reais integradas (vitrine, API, check-in, painel), com o worker controlado por
+  `runOnce()` e a resposta tardia entregue **depois** do cancelamento: o F6-C03 refaz os passos 12 a 14 com
+  os tempos do brief num relógio controlado; os demais usam fator de atraso 0, com a resposta do cartão 0003
+  adiada para ele continuar pendente.
+- F6-C11: corrida entre cancelamento, entregas do gateway e check-ins (várias rodadas com `Promise.all`,
+  parte delas com a linha do evento ou as dos ingressos seguras até todos chegarem à trava): ao fim não
   resta `pending` nem `confirmed`, `occupied_seats = 0`, nenhum erro de deadlock.
+- F6-C12: corrida entre cancelamento e compras pela vitrine e pela API (várias rodadas, com e sem a linha do
+  evento segura): cada compra é vendida e cancelada ou recusada (indisponível ou esgotado), nada sobra
+  pendente ou confirmado, `occupied_seats = 0`, nenhum erro de deadlock.
 
 ## 8. Arquivos que a F6 pode tocar
 

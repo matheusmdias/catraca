@@ -28,7 +28,7 @@ comprar_vitrine c "$E1" 4000000000000001 >/dev/null; C1=$(ultimo_codigo c); espe
 ### F6-C01 — Testes automatizados da feature
 
 `npx vitest run test/features/f6` → todos passam; `grep -ho "F6-C[0-9][0-9]" -r test/features/f6 | sort -u`
-lista pelo menos F6-C02 a F6-C11.
+lista pelo menos F6-C02 a F6-C12.
 
 ### F6-C02 — Ação "Cancelar evento" só em evento publicado
 
@@ -162,8 +162,16 @@ Esperado: organizador B → `HTTP 404`; participante → `HTTP 403`; visitante �
 ### F6-C11 — Cancelamento concorrente com o gateway
 
 `npx vitest run test/features/f6 -t "F6-C11"` → passa; o teste repete (várias rodadas) o cancelamento em
-paralelo com entregas do worker e afirma: nenhum `pending`/`confirmed` restante, `occupied_seats = 0`,
-nenhum erro de deadlock, e que entregas posteriores ao cancelamento não alteram status.
+paralelo com entregas do worker (e com check-ins) e afirma: nenhum `pending`/`confirmed` restante,
+`occupied_seats = 0`, nenhum erro de deadlock, e que entregas posteriores ao cancelamento não alteram status.
+
+### F6-C12 — Cancelamento concorrente com compras
+
+`npx vitest run test/features/f6 -t "F6-C12"` → passa; o teste repete (várias rodadas) o cancelamento em
+paralelo com 12 compras (vitrine e API) num evento de lotação 5 e afirma: cada compra foi vendida (e então
+cancelada pelo cancelamento) ou recusada com evento indisponível ou esgotado, nunca acima da lotação; nenhum
+`pending`/`confirmed` restante, `occupied_seats = 0`, nenhum erro de deadlock; depois do cancelamento a compra
+pela API responde 404 `event_not_available` e as respostas do gateway não mudam nada.
 
 ## 3. Mapeamento critério → itens
 
@@ -171,11 +179,11 @@ nenhum erro de deadlock, e que entregas posteriores ao cancelamento não alteram
 |---|---|
 | F6-CA01 | F6-C02, F6-C03 |
 | F6-CA02 | F6-C02, F6-C06 |
-| F6-CA03 | F6-C03, F6-C09 |
+| F6-CA03 | F6-C03, F6-C09, F6-C12 |
 | F6-CA04 | F6-C03, F6-C09, F6-C11 |
 | F6-CA05 | F6-C05 |
 | F6-CA06 | F6-C10 |
-| F6-CA07 | F6-C03, F6-C08 |
+| F6-CA07 | F6-C03, F6-C08, F6-C12 |
 | CF-12 | F6-C05 |
 | CF-13 | F6-C04, F6-C09 |
 | CF-14 | F6-C03, F6-C04 |
