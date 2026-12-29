@@ -59,8 +59,9 @@ até 5 s com o final 0001, e ainda pendente aos 30 s com 0003/0004). O atraso é
 `deps.config.gatewayDelayFactor` (1 no modo padrão; só test/development aceitam outro valor, ver
 `src/config.ts`). O sorteio usa uma função `random` injetável para teste.
 
-**Cobrança** (`gateway/simulated-gateway.ts`): `charge(client, { ticketId, cardNumber, amountCents })`
-grava `gateway_charges` com `outcome`, `respond_at = now + atraso` e só os 4 últimos dígitos do cartão.
+**Cobrança** (`gateway/simulated-gateway.ts`): `charge(client, { ticketId, cardNumber, amountCents, now },
+{ delayFactor, random })` grava `gateway_charges` com `outcome`, `respond_at = now + atraso`, `created_at =
+now` (então `respond_at − created_at` é exatamente o atraso sorteado) e só os 4 últimos dígitos do cartão.
 É a fronteira de um gateway real: trocar a simulação por um provedor de verdade mexe só aqui e no worker.
 
 **Worker** (`gateway/worker.ts`): `createGatewayWorker(deps, { intervalMs = 200 })` devolve um
@@ -86,7 +87,10 @@ UPDATE gateway_charges SET delivered_at = $1 WHERE id = $4;
 
 A condição `status = 'pending'` torna a resposta tardia inócua (R11): se o ingresso já foi cancelado ou
 estornado pela F6, nada muda e a vaga não é devolvida duas vezes. O worker é registrado em `src/jobs.ts`
-(o `main.ts` já inicia e para os jobs). Erro num ciclo é logado e o ciclo seguinte tenta de novo.
+(nome `gateway-worker`; o `main.ts` já inicia e para os jobs). Erro num ciclo é logado (`[gateway] …`) e o
+ciclo seguinte tenta de novo; uma resposta que falha ao ser aplicada (ex.: o `CHECK` do contador recusa) é
+pulada até o fim do ciclo, para não travar as outras, e volta no ciclo seguinte. A aprovação não trava o
+evento (só muda o ingresso, não as vagas), então não forma ciclo de travas com quem trava evento → ingresso.
 
 ## 4. Modelo de dados
 
@@ -124,6 +128,10 @@ CREATE TABLE gateway_charges (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX gateway_charges_due_idx ON gateway_charges (respond_at) WHERE delivered_at IS NULL;
+
+-- Antes desta migração não existe ingresso: as vagas ocupadas de todo evento são zero (R05). Um banco que
+-- vem da W2 pode ter o contador alterado à mão (a F2 simulou vagas ocupadas para testar R03).
+UPDATE events SET occupied_seats = 0 WHERE occupied_seats <> 0;
 ```
 
 - IDs: `tkt_…` e `chg_…` (`newId`). Código: 8 caracteres de `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`
@@ -150,7 +158,8 @@ Vitrine vazia: "Nenhum evento à venda no momento."
 
 **Página do evento:** detalhes e a área de compra, conforme o caso:
 `n = 0` → `<p data-sold-out>Ingressos esgotados</p>` (sem formulário); visitante → link "Entre para
-comprar" (`/entrar?next=/eventos/{id}`); organizador → "Apenas participantes compram ingressos";
+comprar" (`/entrar?next=%2Feventos%2F{id}`: o `next` vai codificado, como na guarda da F1);
+organizador → "Apenas participantes compram ingressos";
 participante → `<form method="post" action="/eventos/{id}/comprar" data-purchase-form>` com o campo
 `cardNumber` (rótulo "Número do cartão", `inputmode="numeric"`) e o botão "Comprar ingresso".
 
@@ -158,11 +167,11 @@ participante → `<form method="post" action="/eventos/{id}/comprar" data-purcha
 
 | Caso | Resposta |
 |---|---|
-| visitante | 303 `/entrar?next=/eventos/{id}` |
+| visitante | 303 `/entrar?next=%2Feventos%2F{id}` (volta à página do evento depois de entrar) |
 | organizador | 403, página "Apenas participantes compram ingressos" (`sendForbiddenPage`) |
 | cartão inválido | 422, página do evento com `<li data-form-error>Número do cartão inválido: informe 16 dígitos</li>` |
 | evento indisponível | 404 "Evento não encontrado" |
-| sem vaga | 409, página do evento com `<p data-sold-out>Ingressos esgotados</p>` |
+| sem vaga | 409, página do evento com `<p data-sold-out>Ingressos esgotados</p>` no lugar da compra (sempre, mesmo que uma vaga seja liberada logo depois) |
 | sucesso | 303 `/meus-ingressos` + flash "Compra recebida! Aguardando a confirmação do pagamento." |
 
 **Meus ingressos:** tabela com cabeçalhos `<th>Evento</th><th>Data</th><th>Status</th><th>Código</th>`
@@ -188,27 +197,38 @@ fixa) com o nome do evento, a data, o **rótulo** do status e o código. Vazia: 
 
 ```ts
 export type TicketStatus = 'pending' | 'confirmed' | 'declined' | 'cancelled' | 'refunded';
+export const TICKET_STATUSES: readonly TicketStatus[];          // nessa ordem
 export type SalesChannel = 'showcase' | 'partner';
 export interface TicketRecord {
   id: string; code: string; eventId: string; userId: string | null; buyerEmail: string | null;
   channel: SalesChannel; status: TicketStatus; priceCents: number; checkedInAt: Date | null;
   createdAt: Date; updatedAt: Date;
 }
-export const TICKET_STATUS_LABELS: Record<TicketStatus, string>;
+export const TICKET_STATUS_LABELS: Record<TicketStatus, string>; // pendente, confirmado, recusado, cancelado, estornado
 export type Buyer = { kind: 'participant'; userId: string } | { kind: 'partner'; email: string };
 export interface PurchaseInput { eventId: string; cardNumber: string; buyer: Buyer }
 export interface PurchaseResult { ticketId: string; code: string; status: 'pending' }
-export class InvalidCardNumberError extends Error {}
-export class EventNotAvailableError extends Error {}
-export class SoldOutError extends Error {}
-export function isValidCardNumber(value: unknown): value is string;
-export function purchaseTicket(deps: AppDeps, input: PurchaseInput): Promise<PurchaseResult>;
+export interface PurchaseOptions { random?: () => number }       // só fixa o sorteio do atraso (testes)
+export class InvalidCardNumberError extends Error {}             // name === 'InvalidCardNumberError'
+export class EventNotAvailableError extends Error {}             // name === 'EventNotAvailableError'
+export class SoldOutError extends Error {}                       // name === 'SoldOutError'
+export function isValidCardNumber(value: unknown): value is string; // 16 dígitos ASCII, pontas aparadas
+export function purchaseTicket(deps: AppDeps, input: PurchaseInput, options?: PurchaseOptions): Promise<PurchaseResult>;
 export function availableSeats(event: Pick<EventRecord, 'status' | 'capacity' | 'occupiedSeats'>): number; // 0 se cancelado
-export function getTicketById(db: Queryable, ticketId: string): Promise<TicketRecord | null>;
+export function getTicketById(db: Queryable, ticketId: string): Promise<TicketRecord | null>; // id fora de tkt_… → null
 export interface GatewayWorker extends BackgroundJob { runOnce(): Promise<number> }
-export function createGatewayWorker(deps: AppDeps, options?: { intervalMs?: number }): GatewayWorker;
+export interface GatewayWorkerOptions { intervalMs?: number }   // padrão 200
+export function createGatewayWorker(deps: AppDeps, options?: GatewayWorkerOptions): GatewayWorker;
 export function showcaseRouter(deps: AppDeps): Router;
 ```
+
+Ordem das recusas de `purchaseTicket` (a F4 repete no HTTP): cartão inválido (antes de qualquer acesso ao
+banco, mesmo com evento inexistente) → evento indisponível (inexistente, rascunho, cancelado ou id fora do
+formato `evt_…`) → esgotado. Nos testes das outras features, `createTestContext` usa
+`GATEWAY_DELAY_FACTOR=0`: toda resposta vence no instante da compra e só é aplicada quando o teste chama
+`createGatewayWorker(deps).runOnce()` (o helper `deliverGatewayResponses(deps)` de `test/helpers/tickets.ts`
+faz isso). Para manter um ingresso pendente, compre-o depois do `runOnce()`; para ver as janelas de tempo,
+use `GATEWAY_DELAY_FACTOR=1` com o relógio controlado (`createMutableClock`) e avance-o antes do `runOnce()`.
 
 ## 8. Testes
 
@@ -216,7 +236,10 @@ export function showcaseRouter(deps: AppDeps): Router;
 - Gateway: com `GATEWAY_DELAY_FACTOR=0` e `worker.runOnce()` (determinístico); janelas testadas na função
   pura de regras e conferindo `respond_at − created_at` com fator 1 e `random` fixo em 0 e em 1.
 - Concorrência (F3-C08): 30 `purchaseTicket` simultâneos num evento de lotação 5, em 5 rodadas com
-  eventos novos → exatamente 5 sucessos e 25 `SoldOutError` por rodada, `occupied_seats = 5`.
+  eventos novos → exatamente 5 sucessos e 25 `SoldOutError` por rodada, `occupied_seats = 5`; e 30 POSTs
+  simultâneos pela vitrine, em 2 rodadas → 5 × 303 e 25 × 409.
+- Linha do tempo do gateway com `GATEWAY_DELAY_FACTOR=1` e relógio controlado: nada muda antes de 2 s;
+  0001/0002/outro final resolvidos até 4,5 s; 0003/0004 pendentes aos 29,999 s e resolvidos até 39,5 s.
 - Invariante (F3-C09) e resposta tardia (F3-C13) com status ajustado por SQL antes do `runOnce()`.
 - Helper novo `test/helpers/tickets.ts` (comprar pela vitrine com um agente logado, ler "Meus ingressos").
 
