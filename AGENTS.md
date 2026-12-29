@@ -96,7 +96,9 @@ pagamento existe ou é necessária. `GATEWAY_DELAY_FACTOR` só é aceito com `NO
 2. **Avaliador** (sessão ou subagente **novo, de contexto vazio**): recebe só o commit, o ID da feature e
    `docs/avaliacao.md`; executa todos os itens do `contrato.md`; escreve o relatório novo; atualiza o estado.
 3. **Reprovou?** O implementador corrige e um avaliador novo reavalia o contrato inteiro (relatório novo).
-4. **Aprovou?** PR para a `main`; depois do merge, o estado vai para `concluida`.
+4. **Aprovou?** Waves sequenciais (W1, W2, W3, W5): o orquestrador faz o merge `--no-ff` da branch na `main`.
+   Wave paralela (W4): PR para a `main`, com o link no campo `pr` do estado. Depois do merge, o estado vai para
+   `concluida`.
 
 ## Worktrees e paralelismo (wave W4: F4, F5 e F7 ao mesmo tempo)
 
