@@ -39,8 +39,8 @@
       "wave": "W3",
       "pasta": "docs/features/F3-vitrine-e-compra",
       "branch": "feat/f3-vitrine-e-compra",
-      "status": "planejada",
-      "relatorioMaisRecente": null,
+      "status": "aprovada",
+      "relatorioMaisRecente": "docs/features/F3-vitrine-e-compra/reports/2026-12-29T1320-0670e97-aprovado.md",
       "pr": null,
       "atualizadoEm": "2026-12-29"
     },
