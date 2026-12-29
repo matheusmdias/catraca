@@ -61,8 +61,8 @@
       "wave": "W4",
       "pasta": "docs/features/F5-check-in",
       "branch": "feat/f5-check-in",
-      "status": "em_avaliacao",
-      "relatorioMaisRecente": null,
+      "status": "aprovada",
+      "relatorioMaisRecente": "docs/features/F5-check-in/reports/2026-12-29T1405-0989ec1-aprovado.md",
       "pr": null,
       "atualizadoEm": "2026-12-29"
     },
