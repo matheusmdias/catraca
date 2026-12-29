@@ -12,8 +12,12 @@ das cinco mensagens de R10, decidida pela primeira condição verdadeira, sem du
 
 ## 2. Decisões técnicas
 
-- **Normalização do código:** `trim()` e maiúsculas antes da busca (códigos da F3 são maiúsculos). Vazio →
-  "Ingresso inválido para este evento".
+- **Normalização do código:** `trim()` e maiúsculas antes da busca (códigos da F3 são maiúsculos). Só as
+  letras `a–z` viram maiúsculas (o alfabeto do código é ASCII), para que nenhum caractere Unicode vire letra
+  do código (`'ß'.toUpperCase()` seria `SS`). Código vazio ou fora do formato do PRD §3 (8 caracteres de
+  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, o mesmo do `CHECK` de `tickets.code`) não existe em evento nenhum:
+  → "Ingresso inválido para este evento" (regra 1) sem ir ao banco, o que também barra byte nulo e textos
+  enormes.
 - **Uma transação por check-in, na ordem de travas do projeto (evento antes do ingresso):**
 
   ```sql
@@ -32,13 +36,23 @@ das cinco mensagens de R10, decidida pela primeira condição verdadeira, sem du
   | 4 | `checked_in_at` preenchido | `ja-utilizado` | Ingresso já utilizado |
   | 5 | nenhuma das anteriores | `entrada-liberada` | Entrada liberada |
 
-  Só no caso 5 há escrita: `UPDATE tickets SET checked_in_at = $now, updated_at = $now WHERE id = $id`.
-  O status continua `confirmed` (check-in não é status). Dois check-ins simultâneos do mesmo código: o
-  segundo espera a trava da linha e cai no caso 4.
+  Evento inexistente (só numa chamada direta ao serviço; a rota passa o evento já carregado pela guarda de
+  posse): nenhum código é dele → `invalido`.
+
+  Só no caso 5 há escrita, condicional como toda escrita em ingresso: `UPDATE tickets SET checked_in_at =
+  $now, updated_at = $now WHERE id = $id AND status = 'confirmed' AND checked_in_at IS NULL` (`$now` vem de
+  `deps.clock`). Com a linha travada ela sempre casa; se não casasse, o serviço lança erro e a transação
+  volta, sem nunca responder "Entrada liberada" duas vezes. O status continua `confirmed` (check-in não é
+  status). Dois check-ins simultâneos do mesmo código: o segundo espera a trava da linha e cai no caso 4.
+  Um check-in que chega durante a transação do cancelamento (F6) fica esperando no `FOR SHARE` até ela
+  terminar e cai no caso 2.
 - **Evento cancelado:** o campo continua disponível (R10 permite) e a lista vale; com isso a mensagem
   "Evento cancelado" sai pela própria regra 2, sem tratamento especial na página.
-- **Resposta (PRG):** o POST grava um flash com `scope: 'checkin'` e responde **303** para
-  `/organizador/eventos/{id}#checkin`; a seção mostra o resultado vindo do flash de escopo.
+- **Resposta (PRG):** o POST grava um flash com `scope: 'checkin'`, `text` = a mensagem exata e `kind`
+  `success` (entrada liberada) ou `error` (as outras quatro), e responde **303** para
+  `/organizador/eventos/{id}#checkin`; a seção mostra o resultado vindo do flash de escopo. O `outcome` é
+  recuperado pela mensagem (as cinco são distintas); um texto que não é uma delas não é exibido (o cookie
+  de flash não é assinado).
 - **Posse (R13):** a rota aplica `...requireOwnedEvent(deps)` (F2): evento de outro organizador → 404 sem
   alterar nada; participante → 403 e visitante → `/entrar` (guarda da F1 em `/organizador`).
 
@@ -55,11 +69,16 @@ Sem migração. Escreve só `tickets.checked_in_at` (coluna criada pela F3 e lid
 **Seção** (`id: 'checkin'`, `title: 'Check-in'`, renderizada pela F2 dentro de
 `<section id="checkin" data-section="checkin">`):
 
-1. Se houver flash de escopo: `<p role="status" data-checkin-result="{outcome}">{mensagem}</p>` (o atributo
-   `data-checkin-result` por último, imediatamente antes do `>`; o `scripts/avaliacao.sh` lê esse formato).
+1. Se houver flash de escopo:
+   `<p class="flash flash-success|flash-error" role="status" data-checkin-result="{outcome}">{mensagem}</p>`
+   (verde só na entrada liberada; o atributo `data-checkin-result` por último, imediatamente antes do `>`;
+   o `scripts/avaliacao.sh` lê esse formato). O resultado aparece só aqui, nunca no flash do topo.
 2. `<form method="post" action="/organizador/eventos/{id}/checkin" data-checkin-form>` com
-   `<label for="code">Código do ingresso</label>`, `<input id="code" name="code" autocomplete="off">` e o
-   botão "Validar ingresso". O formulário aparece em qualquer status do evento.
+   `<label for="code">Código do ingresso</label>`,
+   `<input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false">` (com
+   `autofocus` logo depois de um resultado, para a portaria digitar o próximo código) e
+   `<button type="submit">Validar ingresso</button>`. Sem validação no navegador (código vazio também vai ao
+   servidor e volta "Ingresso inválido para este evento"). O formulário aparece em qualquer status do evento.
 
 ## 5. Textos exatos
 
@@ -78,19 +97,29 @@ Sem migração. Escreve só `tickets.checked_in_at` (coluna criada pela F3 e lid
 ```ts
 export type CheckinOutcome = 'invalido' | 'evento-cancelado' | 'nao-confirmado' | 'ja-utilizado' | 'entrada-liberada';
 export const CHECKIN_MESSAGES: Record<CheckinOutcome, string>;
-export function checkInTicket(deps: AppDeps, input: { eventId: string; code: string }): Promise<CheckinOutcome>;
+export interface CheckinInput { eventId: string; code: string }             // código como foi digitado
+export function checkInTicket(deps: AppDeps, input: CheckinInput): Promise<CheckinOutcome>; // não confere posse: é da rota
 export function createCheckinSection(deps: AppDeps): ManagementSection;   // já encaixada em src/app.ts
 export function checkinRouter(deps: AppDeps): Router;                     // já montado em src/app.ts
 ```
 
 ## 7. Testes
 
-- `test/features/f5/*.test.ts`, nomes iniciados pelo ID do item do contrato.
-- Ingressos criados com `purchaseTicket` da F3 (canais vitrine e parceiro) e status levados ao estado
-  desejado pelo worker (`GATEWAY_DELAY_FACTOR=0` + `runOnce()`) ou por SQL quando o estado depende da F6
-  (evento cancelado, ingresso estornado/cancelado).
-- F5-C07: matriz com todas as combinações relevantes da ordem de R10.
+- `test/features/f5/*.test.ts`, nomes iniciados pelo ID do item do contrato: `checkin.test.ts` pela
+  interface (produto inteiro montado, POST → 303 → página de gestão), `regras.test.ts` sobre a interface
+  provida (`checkInTicket`, `CHECKIN_MESSAGES`) e `support.ts` com o apoio comum.
+- Ingressos criados com `purchaseTicket` da F3 (canais vitrine e parceiro) ou pela vitrine e status levados
+  ao estado desejado pelo worker (`GATEWAY_DELAY_FACTOR=0` + `runOnce()`) ou por SQL quando o estado depende
+  da F6 (evento cancelado, ingresso estornado/cancelado). Pendente que precisa continuar pendente: a
+  resposta do gateway dele é adiada no banco (no produto, 0003/0004 levam de 30 a 40 s).
+- F5-C07: matriz com todas as combinações relevantes da ordem de R10 (cada precedência 1→2, 2→3, 2→4,
+  2→5 e 3→4), conferindo também que só a entrada liberada grava `checked_in_at`.
 - F5-C08: duas requisições de check-in simultâneas para o mesmo código → exatamente uma "Entrada liberada".
+  A corrida é forçada, não deixada à sorte: o teste segura a linha do ingresso noutra transação, espera as
+  duas tentativas aparecerem bloqueadas em `pg_stat_activity` e só então solta a linha. Também rajadas de
+  10 tentativas por código.
+- F5-C06: check-in disparado no meio da transação do cancelamento (simulada como a F6 grava) espera por ela
+  e responde "Evento cancelado".
 
 ## 8. Arquivos que a F5 pode tocar
 

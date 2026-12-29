@@ -217,10 +217,9 @@ describe('F5 Check-in: contrato pela página de gestão', () => {
       for (const code of ['   ', 'K7Q2', 'K7Q2M9XAB', 'IIIIOOOO', '<b>K7Q2M9XA</b>', 'K7Q2M9X\u0000', 'x'.repeat(5_000)]) {
         expect(await checkinResult(a, eventId, code)).toEqual(R10.invalido);
       }
-      const repeated = await a.post(checkinPath(eventId)).type('form').send('code=AAAAAAAA&code=BBBBBBBB');
-      const missing = await a.post(checkinPath(eventId)).type('form').send('outro=1');
-      for (const response of [repeated, missing]) {
-        const attempt = await followCheckin(a, response);
+      // Campo repetido (vira lista) e campo ausente: cada POST é seguido antes do próximo (o flash é um só).
+      for (const body of ['code=AAAAAAAA&code=BBBBBBBB', 'outro=1']) {
+        const attempt = await followCheckin(a, await a.post(checkinPath(eventId)).type('form').send(body));
         expect([attempt.status, attempt.results]).toEqual([303, [R10.invalido]]);
       }
     });
