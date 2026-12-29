@@ -1,0 +1,92 @@
+{
+  "projeto": "Catraca",
+  "descricao": "Memória do projeto entre sessões. Cada mudança de status entra no mesmo commit que a causa (regras no AGENTS.md); `npm run check:docs` confere este arquivo contra o PRD e a pasta reports/ de cada feature.",
+  "fase": "Fase 0 concluída: PRD, specs, planos, contratos e harness com esqueleto. Próximo passo: W1 (F1).",
+  "statusPossiveis": {
+    "planejada": "spec, plano e contrato prontos; implementação não começou",
+    "em_implementacao": "implementador trabalhando na branch da feature",
+    "em_avaliacao": "implementação entregue; aguardando avaliador independente",
+    "reprovada": "o relatório mais recente reprovou pelo menos um item do contrato",
+    "aprovada": "o relatório mais recente aprovou todos os itens; falta integrar na main",
+    "concluida": "aprovada e integrada na main"
+  },
+  "features": [
+    {
+      "id": "F1",
+      "nome": "Contas e acesso",
+      "wave": "W1",
+      "pasta": "docs/features/F1-contas-e-acesso",
+      "branch": "feat/f1-contas-e-acesso",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F2",
+      "nome": "Gestão de eventos",
+      "wave": "W2",
+      "pasta": "docs/features/F2-gestao-de-eventos",
+      "branch": "feat/f2-gestao-de-eventos",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F3",
+      "nome": "Vitrine e compra",
+      "wave": "W3",
+      "pasta": "docs/features/F3-vitrine-e-compra",
+      "branch": "feat/f3-vitrine-e-compra",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F4",
+      "nome": "API de parceiros",
+      "wave": "W4",
+      "pasta": "docs/features/F4-api-de-parceiros",
+      "branch": "feat/f4-api-de-parceiros",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F5",
+      "nome": "Check-in",
+      "wave": "W4",
+      "pasta": "docs/features/F5-check-in",
+      "branch": "feat/f5-check-in",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F6",
+      "nome": "Cancelamento",
+      "wave": "W5",
+      "pasta": "docs/features/F6-cancelamento",
+      "branch": "feat/f6-cancelamento",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    },
+    {
+      "id": "F7",
+      "nome": "Painel",
+      "wave": "W4",
+      "pasta": "docs/features/F7-painel",
+      "branch": "feat/f7-painel",
+      "status": "planejada",
+      "relatorioMaisRecente": null,
+      "pr": null,
+      "atualizadoEm": "2026-12-29"
+    }
+  ]
+}
