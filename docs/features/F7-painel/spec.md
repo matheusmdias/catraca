@@ -24,6 +24,10 @@ do estado dos ingressos — para que cada número "bata" com os ingressos em qua
    WHERE event_id = $1;
   ```
 
+- **Uma fotografia por renderização:** a seção lê o evento (`getEventById` da F2) e roda a consulta
+  agregada na mesma transação `REPEATABLE READ, READ ONLY` (sem travas: não bloqueia compras nem o worker).
+  Assim Vagas disponíveis, que vem do contador `occupied_seats`, nunca se desencontra de Pendentes +
+  Confirmados, que vêm dos ingressos, mesmo se uma compra ou resposta do gateway terminar entre as duas leituras.
 - **Definições (R12):** Confirmados = `confirmed` (inclui os com check-in); Pendentes = `pending`;
   Check-ins = `confirmed` com `checked_in_at`; Estornados = `refunded`; Receita = soma de
   `tickets.price_cents` (preço pago, gravado pela F3 no momento da compra, R03) dos `confirmed`;
@@ -34,6 +38,8 @@ do estado dos ingressos — para que cada número "bata" com os ingressos em qua
 - **Formatação:** Receita com `formatBRL` (`R$ 350,00`, espaço comum); demais números inteiros.
 - **Posse:** a seção só é renderizada pela página de gestão da F2 depois de `requireOwnedEvent`; outro
   organizador recebe 404 sem números. A seção não tem rota própria.
+- **Camadas:** `repository.ts` (a consulta agregada), `numbers.ts` (`getDashboardNumbers` e a leitura na
+  fotografia), `views.ts` (o `<dl>` da §4, função pura) e `section.ts` (a seção plugável).
 
 ## 3. Modelo de dados
 
