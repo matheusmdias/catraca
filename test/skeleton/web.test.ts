@@ -6,31 +6,37 @@ import { flashMiddleware, setFlash } from '../../src/web/flash.js';
 import { html } from '../../src/web/html.js';
 import { renderPage, sendPage } from '../../src/web/layout.js';
 import { createTestContext, type TestContext } from '../helpers/app.js';
+import { loginAs } from '../helpers/auth.js';
 
 describe('esqueleto: páginas e navegação', () => {
   let ctx: TestContext;
   beforeAll(async () => {
-    ctx = await createTestContext();
+    // Seed: as áreas protegidas pelas guardas da F1 são visitadas com a conta do papel certo.
+    ctx = await createTestContext({ seed: true });
   });
   afterAll(async () => {
     await ctx.close();
   });
 
   it.each([
-    ['/', 'Vitrine'],
-    ['/entrar', 'Entrar'],
-    ['/cadastro', 'Criar conta'],
-    ['/meus-ingressos', 'Meus ingressos'],
-    ['/organizador/eventos', 'Meus eventos'],
-  ])('a área %s tem página stub com o layout base', async (path, heading) => {
-    const response = await request(ctx.app).get(path).expect(200).expect('content-type', /text\/html/);
+    ['/', 'Vitrine', null],
+    ['/entrar', 'Entrar', null],
+    ['/cadastro', 'Criar conta', null],
+    ['/meus-ingressos', 'Meus ingressos', 'participante@example.com'],
+    ['/organizador/eventos', 'Meus eventos', 'organizador.a@example.com'],
+  ])('a área %s tem página stub com o layout base', async (path, heading, account) => {
+    const agent = request.agent(ctx.app);
+    if (account) await loginAs(agent, account);
+    const response = await agent.get(path).expect(200).expect('content-type', /text\/html/);
     expect(response.text).toContain(`<h1>${heading}</h1>`);
     expect(response.text).toContain('<a href="/">Vitrine</a>');
     expect(response.text).toContain('lang="pt-BR"');
   });
 
   it('a página de gestão prevê as seções Painel, Check-in e Cancelamento, nessa ordem', async () => {
-    const response = await request(ctx.app).get('/organizador/eventos').expect(200);
+    const organizer = request.agent(ctx.app);
+    await loginAs(organizer, 'organizador.a@example.com');
+    const response = await organizer.get('/organizador/eventos').expect(200);
     expect(response.text).toContain('Painel, Check-in, Cancelamento');
   });
 
