@@ -7,6 +7,7 @@ import { html } from '../../src/web/html.js';
 import { renderPage, sendPage } from '../../src/web/layout.js';
 import { createTestContext, type TestContext } from '../helpers/app.js';
 import { loginAs } from '../helpers/auth.js';
+import { createEvent } from '../helpers/events.js';
 
 describe('esqueleto: páginas e navegação', () => {
   let ctx: TestContext;
@@ -33,11 +34,13 @@ describe('esqueleto: páginas e navegação', () => {
     expect(response.text).toContain('lang="pt-BR"');
   });
 
-  it('a página de gestão prevê as seções Painel, Check-in e Cancelamento, nessa ordem', async () => {
+  it('a página de gestão encaixa as seções Painel, Check-in e Cancelamento, nessa ordem', async () => {
     const organizer = request.agent(ctx.app);
     await loginAs(organizer, 'organizador.a@example.com');
-    const response = await organizer.get('/organizador/eventos').expect(200);
-    expect(response.text).toContain('Painel, Check-in, Cancelamento');
+    const eventId = await createEvent(organizer);
+    const response = await organizer.get(`/organizador/eventos/${eventId}`).expect(200);
+    const titles = [...response.text.matchAll(/<section id="[a-z]+" data-section="[a-z]+"><h2>([^<]+)<\/h2>/g)].map((match) => match[1]);
+    expect(titles).toEqual(['Painel', 'Check-in', 'Cancelamento']);
   });
 
   it('visitante vê Entrar e Criar conta na navegação', async () => {
