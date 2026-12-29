@@ -1,0 +1,15 @@
+# Dependências e artefatos de build
+node_modules/
+dist/
+coverage/
+
+# Configuração local e segredos (nunca versionar)
+.env
+.env.*
+
+# Estado local do harness e rascunhos
+.catraca/
+tmp/
+*.log
+*.jar
+.DS_Store

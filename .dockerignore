@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.git
+.catraca
+tmp
+docs
+test
+scripts
+*.md
+.env
+.env.*
