@@ -49,9 +49,9 @@ describe('esqueleto: páginas e navegação', () => {
     expect(response.text).toContain('<a href="/cadastro">Criar conta</a>');
   });
 
-  it('a API de parceiros responde JSON 501 enquanto a F4 não existe', async () => {
-    const response = await request(ctx.app).get('/api/partner/events').expect(501);
-    expect(response.body).toEqual({ error: 'not_implemented' });
+  it('a API de parceiros está montada em /api/partner e responde JSON (sem a chave, 401 unauthorized)', async () => {
+    const response = await request(ctx.app).get('/api/partner/events').expect(401).expect('content-type', /application\/json/);
+    expect(response.body).toEqual({ error: 'unauthorized' });
   });
 
   it('rota inexistente responde 404 (HTML fora da API)', async () => {
