@@ -28,8 +28,8 @@
       "wave": "W2",
       "pasta": "docs/features/F2-gestao-de-eventos",
       "branch": "feat/f2-gestao-de-eventos",
-      "status": "em_avaliacao",
-      "relatorioMaisRecente": null,
+      "status": "aprovada",
+      "relatorioMaisRecente": "docs/features/F2-gestao-de-eventos/reports/2026-12-29T1220-49d2a8f-aprovado.md",
       "pr": null,
       "atualizadoEm": "2026-12-29"
     },
