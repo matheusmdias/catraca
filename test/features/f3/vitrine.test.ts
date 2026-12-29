@@ -288,7 +288,7 @@ describe('F3 Vitrine e compra: contrato (vitrine, compra e "Meus ingressos")', (
           [ticket?.code],
         );
         expect(rows[0]?.delay_ms).toBeGreaterThanOrEqual(2_000);
-        expect(rows[0]?.delay_ms).toBeLessThanOrEqual(4_500);
+        expect(rows[0]?.delay_ms).toBeLessThanOrEqual(3_500);
         expect(await deliverGatewayResponses(briefTimes.deps)).toBe(0);
         expect((await myTickets(buyer))[0]?.status).toBe('pending');
       } finally {

@@ -73,15 +73,15 @@ async function waitFor(condition: () => Promise<boolean>, timeoutMs: number): Pr
 describe('F3 Vitrine e compra: contrato (gateway simulado e worker)', () => {
   describe('F3-C06 regras do gateway por final do cartão', () => {
     it.each([
-      [CARDS.approvedFast, 'approved', 2_000, 4_500],
-      [CARDS.declinedFast, 'declined', 2_000, 4_500],
+      [CARDS.approvedFast, 'approved', 2_000, 3_500],
+      [CARDS.declinedFast, 'declined', 2_000, 3_500],
       [CARDS.approvedSlow, 'approved', 30_000, 39_500],
       [CARDS.declinedSlow, 'declined', 30_000, 39_500],
-      [CARDS.otherEnding, 'declined', 2_000, 4_500],
-      ['4000000000000000', 'declined', 2_000, 4_500],
-      ['4000000000000005', 'declined', 2_000, 4_500],
-      ['4000000000001001', 'declined', 2_000, 4_500],
-      ['4000000000000013', 'declined', 2_000, 4_500],
+      [CARDS.otherEnding, 'declined', 2_000, 3_500],
+      ['4000000000000000', 'declined', 2_000, 3_500],
+      ['4000000000000005', 'declined', 2_000, 3_500],
+      ['4000000000001001', 'declined', 2_000, 3_500],
+      ['4000000000000013', 'declined', 2_000, 3_500],
       ['5555444433330003', 'approved', 30_000, 39_500],
     ])('F3-C06 cartão %s → %s, com atraso sorteado entre %i e %i ms', (cardNumber, outcome, minDelayMs, maxDelayMs) => {
       expect(gatewayRuleFor(cardNumber)).toMatchObject({ outcome, minDelayMs, maxDelayMs });
@@ -104,7 +104,7 @@ describe('F3 Vitrine e compra: contrato (gateway simulado e worker)', () => {
     });
 
     it('F3-C06 o sorteio é uniforme na faixa e multiplicado pelo fator de atraso (1 no modo padrão, 0 nos testes)', () => {
-      expect(drawGatewayResponse(CARDS.approvedFast, { delayFactor: 1, random: () => 0.5 }).delayMs).toBe(3_250);
+      expect(drawGatewayResponse(CARDS.approvedFast, { delayFactor: 1, random: () => 0.5 }).delayMs).toBe(2_750);
       expect(drawGatewayResponse(CARDS.declinedSlow, { delayFactor: 1, random: () => 0.5 }).delayMs).toBe(34_750);
       expect(drawGatewayResponse(CARDS.approvedSlow, { delayFactor: 0.01, random: () => 1 }).delayMs).toBe(395);
       expect(drawGatewayResponse(CARDS.approvedFast, { delayFactor: 0, random: () => 0.7 })).toEqual({ outcome: 'approved', delayMs: 0 });
@@ -112,7 +112,7 @@ describe('F3 Vitrine e compra: contrato (gateway simulado e worker)', () => {
         const fast = drawGatewayResponse(CARDS.otherEnding, { delayFactor: 1 }).delayMs;
         const slow = drawGatewayResponse(CARDS.approvedSlow, { delayFactor: 1 }).delayMs;
         expect(fast).toBeGreaterThanOrEqual(2_000);
-        expect(fast).toBeLessThanOrEqual(4_500);
+        expect(fast).toBeLessThanOrEqual(3_500);
         expect(slow).toBeGreaterThanOrEqual(30_000);
         expect(slow).toBeLessThanOrEqual(39_500);
       }
@@ -131,11 +131,11 @@ describe('F3 Vitrine e compra: contrato (gateway simulado e worker)', () => {
         };
 
         for (const [cardNumber, outcome, minDelayMs, maxDelayMs] of [
-          [CARDS.approvedFast, 'approved', 2_000, 4_500],
-          [CARDS.declinedFast, 'declined', 2_000, 4_500],
+          [CARDS.approvedFast, 'approved', 2_000, 3_500],
+          [CARDS.declinedFast, 'declined', 2_000, 3_500],
           [CARDS.approvedSlow, 'approved', 30_000, 39_500],
           [CARDS.declinedSlow, 'declined', 30_000, 39_500],
-          [CARDS.otherEnding, 'declined', 2_000, 4_500],
+          [CARDS.otherEnding, 'declined', 2_000, 3_500],
         ] as const) {
           const low = await purchaseTicket(s.ctx.deps, asPartner(eventId, cardNumber), { random: () => 0 });
           const high = await purchaseTicket(s.ctx.deps, asPartner(eventId, cardNumber), { random: () => 1 });
@@ -169,7 +169,7 @@ describe('F3 Vitrine e compra: contrato (gateway simulado e worker)', () => {
         expect(await statuses()).toEqual({ '0001': 'pending', '0002': 'pending', '0003': 'pending', '0004': 'pending', '9999': 'pending' });
         expect(await s.occupiedSeats(eventId)).toBe(5);
 
-        expect(await at(4_500)).toBe(3);
+        expect(await at(3_500)).toBe(3);
         expect(await statuses()).toEqual({ '0001': 'confirmed', '0002': 'declined', '0003': 'pending', '0004': 'pending', '9999': 'declined' });
         expect(await s.occupiedSeats(eventId)).toBe(3);
 

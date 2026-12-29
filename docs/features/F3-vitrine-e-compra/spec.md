@@ -47,15 +47,16 @@ Ordem de travas do projeto: **linha do evento antes das linhas de ingresso**. A 
 
 | Final | Resultado | Janela do brief | Atraso sorteado (uniforme) |
 |---|---|---|---|
-| 0001 | `approved` | 2–5 s | 2.000–4.500 ms |
-| 0002 | `declined` | 2–5 s | 2.000–4.500 ms |
+| 0001 | `approved` | 2–5 s | 2.000–3.500 ms |
+| 0002 | `declined` | 2–5 s | 2.000–3.500 ms |
 | 0003 | `approved` | 30–40 s | 30.000–39.500 ms |
 | 0004 | `declined` | 30–40 s | 30.000–39.500 ms |
-| outro | `declined` | 2–5 s | 2.000–4.500 ms |
+| outro | `declined` | 2–5 s | 2.000–3.500 ms |
 
-O atraso sorteado fica dentro da janela do brief e deixa 0,5 s de folga para o worker (que roda a cada
-200 ms), de modo que a mudança **observada** no ingresso também cai dentro da janela (ex.: confirmado em
-até 5 s com o final 0001, e ainda pendente aos 30 s com 0003/0004). O atraso é multiplicado por
+O atraso sorteado fica dentro da janela do brief e deixa folga para o worker (que roda a cada 200 ms), de
+modo que a mudança **observada** no ingresso também cai dentro da janela: 0,5 s nas janelas de 30–40 s
+(ainda pendente aos 30 s com 0003/0004) e 1,5 s nas de 2–5 s, porque a conferência "confirmado em até 5 s"
+com o final 0001 recarrega a página e soma o ciclo do worker e a latência da requisição. O atraso é multiplicado por
 `deps.config.gatewayDelayFactor` (1 no modo padrão; só test/development aceitam outro valor, ver
 `src/config.ts`). O sorteio usa uma função `random` injetável para teste.
 
@@ -239,7 +240,7 @@ use `GATEWAY_DELAY_FACTOR=1` com o relógio controlado (`createMutableClock`) e 
   eventos novos → exatamente 5 sucessos e 25 `SoldOutError` por rodada, `occupied_seats = 5`; e 30 POSTs
   simultâneos pela vitrine, em 2 rodadas → 5 × 303 e 25 × 409.
 - Linha do tempo do gateway com `GATEWAY_DELAY_FACTOR=1` e relógio controlado: nada muda antes de 2 s;
-  0001/0002/outro final resolvidos até 4,5 s; 0003/0004 pendentes aos 29,999 s e resolvidos até 39,5 s.
+  0001/0002/outro final resolvidos até 3,5 s; 0003/0004 pendentes aos 29,999 s e resolvidos até 39,5 s.
 - Invariante (F3-C09) e resposta tardia (F3-C13) com status ajustado por SQL antes do `runOnce()`.
 - Helper novo `test/helpers/tickets.ts` (comprar pela vitrine com um agente logado, ler "Meus ingressos").
 
